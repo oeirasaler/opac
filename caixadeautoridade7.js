@@ -8,7 +8,7 @@
   'use strict';
 
   const CONFIG = {
-    version: '1.5.0',
+    version: '1.5.1',
     titulo: 'Autor principal',
     notaFinal: '<strong>Fontes: Wikidata e Wikipédia</strong><br>Informação de origem externa.',
     cacheMinutos: 15,
@@ -434,7 +434,7 @@
   }
 
   function cartaoObras(authid) {
-    return '<a class="rbmo-obras" href="/cgi-bin/koha/opac-search.pl?idx=an,ext&amp;q=' + encodeURIComponent(authid) + '">' +
+    return '<a class="rbmo-obras" hidden href="/cgi-bin/koha/opac-search.pl?idx=an,ext&amp;q=' + encodeURIComponent(authid) + '">' +
       '<span class="rbmo-livros"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 23 22">' +
       '<path d="M1 2h5v18H1zM7 2h5v18H7zM13 4l4-1 4 16-4 1zM1 6h5M7 16h5M16 16l4-1"/></svg></span>' +
       '<span class="rbmo-obra-texto"><span class="rbmo-obra-titulo">Obras no catálogo</span>' +
@@ -453,6 +453,7 @@
           padding:12px!important;margin:13px 0!important;background:#e7f3fb!important;border:1px solid #bedbea!important;
           border-radius:11px!important;box-shadow:none!important;text-decoration:none!important;
           color:#105883!important;white-space:normal!important;text-align:left;line-height:1.35!important}
+        :is(#authoritybox-rbmo,#authority-entity-opac) a.rbmo-obras[hidden] {display:none!important}
         :is(#authoritybox-rbmo,#authority-entity-opac) a.rbmo-obras:hover {background:#d9ecf9!important;border-color:#76accd!important}
         a.rbmo-obras:focus-visible {outline:2px solid #105883!important;outline-offset:3px}
         a.rbmo-obras::after,a.rbmo-obras::before {content:none!important}
@@ -471,8 +472,24 @@
   }
 
   async function atualizarTotalObras(link) {
+    let total;
+    try {
+      total = await obterTotalObras(link);
+    } catch (_) {
+      // Manter a ligação se o serviço de contagem estiver indisponível.
+    }
+    if (total === 0 || total === 1) {
+      link.remove();
+      return;
+    }
     const destino = link.querySelector('.rbmo-total');
-    if (!destino) return;
+    if (destino && Number.isSafeInteger(total) && total > 1) {
+      destino.textContent = total.toLocaleString('pt-PT') + ' títulos relacionados';
+    }
+    link.hidden = false;
+  }
+
+  async function obterTotalObras(link) {
     const url = new URL(link.href);
     if (url.origin !== location.origin || url.pathname !== '/cgi-bin/koha/opac-search.pl') return;
     const chave = 'rbmo_obras_' + CONFIG.version + '_' + url.search;
@@ -503,8 +520,7 @@
         return;
       } finally { clearTimeout(timer); }
     }
-    destino.textContent = total === 1 ? '1 título relacionado' :
-      total.toLocaleString('pt-PT') + ' títulos relacionados';
+    return total;
   }
 
   function avisoIdiomas(info) {
