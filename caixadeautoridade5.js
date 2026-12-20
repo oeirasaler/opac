@@ -8,7 +8,7 @@
   'use strict';
 
   const CONFIG = {
-    version: '1.4.1',
+    version: '1.4.2',
     titulo: 'Autor principal',
     notaFinal: '<strong>Fontes: Wikidata e Wikipédia</strong><br>Informação de origem externa.',
     cacheMinutos: 15,
@@ -451,14 +451,14 @@
           background:#fff;box-shadow:0 2px 5px rgba(21,62,90,.045);text-align:left;overflow:hidden}
         #rbmo-wp-cartao .rbmo-wp-topo {background:#f3f8fc;padding:13px}
         #rbmo-wp-cartao .rbmo-wp-titulo {display:flex;align-items:center;gap:7px;
-          line-height:1.35;color:#153e59!important;font-size:15px!important;font-weight:700!important}
+          line-height:1.35;color:#153e59!important;font-size:13px!important;font-weight:700!important}
         #rbmo-wp-cartao svg {display:inline-block;flex:none;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.75}
-        #rbmo-wp-cartao .rbmo-wp-nota {margin:6px 0 11px;color:#40586b!important;font-size:13px!important;line-height:1.5!important}
+        #rbmo-wp-cartao .rbmo-wp-nota {margin:6px 0 11px;color:#40586b!important;font-size:13px!important;line-height:1.35!important}
         #rbmo-wp-cartao .rbmo-wp-lista {display:flex;gap:5px;flex-wrap:wrap;max-width:340px}
         #rbmo-wp-cartao .rbmo-wp-lista button {appearance:none;display:inline-flex!important;align-items:center;
           justify-content:center;flex:1 0 auto;min-height:36px;max-width:100%;margin:0!important;
           padding:6px!important;cursor:pointer;font:inherit;font-size:13px!important;font-weight:600!important;
-          line-height:1.3!important;letter-spacing:normal;text-transform:none!important;overflow-wrap:anywhere;
+          line-height:1.35!important;letter-spacing:normal;text-transform:none!important;overflow-wrap:anywhere;
           border:1px solid #b9cfdf!important;border-radius:8px!important;background:#fff!important;
           color:#10577f!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important;
           box-shadow:none!important;opacity:1!important}
@@ -468,13 +468,13 @@
           box-shadow:inset 0 -3px 0 #083c5c!important}
         #rbmo-wp-cartao :focus-visible {outline:2px solid #154968!important;outline-offset:2px}
         #rbmo-wp-cartao #rbmo-wp-painel:empty {display:none!important}
-        #rbmo-wp-cartao #rbmo-wp-painel {border-top:1px solid #d5e2ec;padding:13px;color:#33495b;font-size:14px}
-        #rbmo-wp-cartao #rbmo-wp-painel p {color:#243b4c!important;font-size:14px!important;
-          line-height:1.58!important;margin:0 0 10px!important;padding:0!important;overflow-wrap:anywhere}
+        #rbmo-wp-cartao #rbmo-wp-painel {border-top:1px solid #d5e2ec;padding:13px;color:#33495b;font-size:13px}
+        #rbmo-wp-cartao #rbmo-wp-painel p {color:#243b4c!important;font-size:13px!important;
+          line-height:1.35!important;margin:0 0 10px!important;padding:0!important;overflow-wrap:anywhere}
         #rbmo-wp-cartao #rbmo-wp-painel a.rbmo-wp-artigo {display:inline-flex!important;align-items:center;gap:5px;
           width:auto!important;margin:0!important;padding:3px 0!important;background:none!important;
           border:0!important;box-shadow:none!important;color:#085e90!important;font-size:13px!important;
-          line-height:1.5!important;font-weight:600!important;text-decoration:underline!important;text-underline-offset:3px}
+          line-height:1.35!important;font-weight:600!important;text-decoration:underline!important;text-underline-offset:3px}
         #rbmo-wp-cartao #rbmo-wp-painel a.rbmo-wp-artigo:hover {color:#123854!important}
         #rbmo-wp-cartao a.rbmo-wp-artigo::after {content:none!important}
       `;
@@ -816,8 +816,8 @@
 
         '.authoritybox-rbmo-wikipedia-summary p {' +
           'margin:0;' +
-          'font-size:12.8px;' +
-          'line-height:1.45;' +
+          'font-size:13px!important;' +
+          'line-height:1.35!important;' +
           'color:#374151;' +
         '}' +
 
@@ -1377,7 +1377,7 @@
       .authority-entity-facts { margin:10px 0 12px 0; padding:0; }
       .authority-entity-facts div { display:grid; grid-template-columns:105px minmax(0,1fr); gap:8px; padding:4px 0; border-top:1px solid #f3f4f6; }
       .authority-entity-facts dt { color:#6b7280; font-weight:600; font-size:12px; }
-      .authority-entity-facts dd { margin:0; color:#111827; font-size:13px; }
+      .authority-entity-facts dd { margin:0; color:#111827; font-size:13px; line-height:1.35; }
       .authority-entity-summary,
       .authority-entity-catalogue,
       .authority-entity-identifiers {
@@ -1387,7 +1387,7 @@
         border-radius:13px;
         background:#fbfdff;
       }
-      .authority-entity-summary p,
+      .authority-entity-summary p { margin:0 0 8px 0; color:#374151; font-size:13px!important; line-height:1.35!important; }
       .authority-entity-catalogue p { margin:0 0 8px 0; color:#374151; font-size:13px; line-height:1.45; }
       .authority-entity-mini-title {
         font-size:11px;
