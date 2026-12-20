@@ -8,7 +8,7 @@
   'use strict';
 
   const CONFIG = {
-    version: '1.5.3',
+    version: '1.6.0',
     titulo: 'Autor principal',
     notaFinal: '<strong>Fontes: Wikidata e Wikipédia</strong><br>Informação de origem externa.',
     cacheMinutos: 15,
@@ -435,12 +435,49 @@
       '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><path d="M2 9h14m-6-6 6 6-6 6"/></svg></a>';
   }
 
+  function ativarRecolha(raiz) {
+    const cabecalho = raiz.querySelector('#authoritybox-rbmo-header, .authority-entity-header');
+    const corpo = raiz.querySelector('#authoritybox-rbmo-content, .authority-entity-content');
+    const fontes = raiz.querySelector('#authoritybox-rbmo-source, .authority-entity-source');
+    if (!cabecalho || !corpo || !fontes || cabecalho.querySelector('.rbmo-recolher')) return;
+    if (!corpo.id) corpo.id = raiz.id + '-content';
+    if (!fontes.id) fontes.id = raiz.id + '-source';
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.className = 'rbmo-recolher';
+    botao.setAttribute('aria-controls', corpo.id + ' ' + fontes.id);
+    botao.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20">' +
+      '<path d="M4 10h12"/><path class="rbmo-vertical" d="M10 4v12"/></svg>';
+    const nome = cabecalho.firstElementChild.textContent.trim();
+    function mostrar(aberta) {
+      corpo.hidden = fontes.hidden = !aberta;
+      botao.setAttribute('aria-expanded', String(aberta));
+      botao.title = aberta ? 'Minimizar' : 'Expandir';
+      botao.setAttribute('aria-label', botao.title + ' (' + nome + ')');
+    }
+    mostrar(true);
+    botao.addEventListener('click', () => mostrar(corpo.hidden));
+    cabecalho.appendChild(botao);
+  }
+
   function ativarCartao(raiz) {
     if (!raiz) return;
     if (!document.getElementById('rbmo-obras-css')) {
       const css = document.createElement('style');
       css.id = 'rbmo-obras-css';
       css.textContent = `
+        #authoritybox-rbmo > [hidden],#authority-entity-opac > [hidden] {display:none!important}
+        #authoritybox-rbmo-header,#authority-entity-opac .authority-entity-header {gap:8px;padding-block:9px}
+        #authority-entity-opac .authority-entity-authid {margin-left:auto}
+        :is(#authoritybox-rbmo,#authority-entity-opac) button.rbmo-recolher {
+          display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 34px;
+          width:34px!important;height:34px!important;padding:0!important;margin:0!important;
+          border-radius:9px!important;border:1px solid #c9deeb!important;background:#edf6fb!important;
+          color:#105883!important;box-shadow:none!important;cursor:pointer}
+        :is(#authoritybox-rbmo,#authority-entity-opac) button.rbmo-recolher:hover {background:#d6ebf7!important}
+        button.rbmo-recolher:focus-visible {outline:2px solid #105883!important;outline-offset:2px}
+        button.rbmo-recolher svg {stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}
+        button.rbmo-recolher[aria-expanded="true"] .rbmo-vertical {display:none}
         :is(#authoritybox-rbmo,#authority-entity-opac) a.rbmo-obras {
           display:flex!important;align-items:center;gap:11px;width:100%!important;max-width:420px;box-sizing:border-box;
           padding:12px!important;margin:13px 0!important;background:#e7f3fb!important;border:1px solid #bedbea!important;
@@ -459,6 +496,7 @@
       `;
       document.head.appendChild(css);
     }
+    ativarRecolha(raiz);
     ativarIdiomas(raiz);
     const link = raiz.querySelector('a.rbmo-obras');
     if (link) atualizarTotalObras(link);
