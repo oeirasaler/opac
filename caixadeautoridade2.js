@@ -8,7 +8,7 @@
   'use strict';
 
   const CONFIG = {
-    version: '1.2.0',
+    version: '1.3.1',
     titulo: 'Autor principal',
     notaFinal: '<strong>Fontes: Wikidata e Wikipédia</strong><br>Informação de origem externa.',
     cacheMinutos: 15,
@@ -255,8 +255,8 @@
     const descricao = obterDescricaoPT(entidade);
     const imagem = obterValorClaim(entidade, 'P18');
     const dados = await dadosAutor(entidade);
-    const wikipediaInfo = obterWikipediaInfo(entidade, label);
-    const resumoWikipedia = wikipediaInfo ? await obterResumoWikipedia(wikipediaInfo) : null;
+    const wikipediaInfo = obterWikipediaInfo(entidade);
+    const resumoWikipedia = wikipediaInfo ? await obterResumoWikipedia(wikipediaInfo.artigos ? wikipediaInfo.resumo : wikipediaInfo) : null;
     const externos = obterIdentificadoresExternos(entidade);
     let html = '<article class="authoritybox-rbmo-card authoritybox-rbmo-card-main">';
 
@@ -292,10 +292,11 @@
       encodeURIComponent(autor.authid) + '"><i class="fa fa-book" aria-hidden="true"></i> Obras relacionadas no catálogo</a>';
 
 
+    html += avisoIdiomas(wikipediaInfo);
     if (resumoWikipedia && resumoWikipedia.extract) {
       html += '<div class="authoritybox-rbmo-wikipedia-summary">';
-      html += '<div class="authoritybox-rbmo-wikipedia-label">Wikipédia</div>';
-      html += '<p>' + escapeHtml(resumoWikipedia.extract) + '</p>';
+      html += '<div class="authoritybox-rbmo-wikipedia-label">Wikipédia' + (resumoWikipedia.lang === 'en' ? ' em inglês' : '') + '</div>';
+      html += '<p lang="' + escapeAttr(resumoWikipedia.lang) + '">' + escapeHtml(resumoWikipedia.extract) + '</p>';
       html += '<div class="authoritybox-rbmo-links authoritybox-rbmo-links-main">';
       html += '<a class="authoritybox-rbmo-btn authoritybox-rbmo-btn-wikipedia" href="' + escapeAttr(resumoWikipedia.url) + '" target="_blank" rel="noopener">Ler mais</a>';
       html += '</div>';
@@ -414,25 +415,50 @@
     return resultado;
   }
 
-  function obterWikipediaInfo(entidade, label) {
-    if (entidade && entidade.sitelinks) {
-      const prioridades = ['ptwiki', 'enwiki'];
+  // Só artigos da Wikipédia ligados à própria entidade.
+  function obterWikipediaInfo(entidade) {
+    const sites = entidade && entidade.sitelinks;
+    if (!sites) return null;
+    const pt = sites.ptwiki;
+    if (pt && pt.title) return artigoWikipedia('pt', pt.title);
 
-      for (const key of prioridades) {
-        if (entidade.sitelinks[key] && entidade.sitelinks[key].title) {
-          const lang = key.replace('wiki', '');
-          const title = entidade.sitelinks[key].title;
-
-          return {
-            lang: lang,
-            title: title,
-            url: 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_'))
-          };
-        }
-      }
+    const artigos = [];
+    for (const [lang, nome] of [['en', 'Inglês'], ['es', 'Espanhol'], ['fr', 'Francês']]) {
+      const entrada = sites[lang + 'wiki'];
+      if (entrada && entrada.title) artigos.push({ ...artigoWikipedia(lang, entrada.title), nome });
     }
+    if (!artigos.length) return null;
+    return { artigos, resumo: artigos.find(a => a.lang === 'en') };
+  }
 
-    return null;
+  function artigoWikipedia(lang, title) {
+    return { lang, title, url: 'https://' + lang + '.wikipedia.org/wiki/' +
+      encodeURIComponent(title.replace(/ /g, '_')) };
+  }
+
+  function avisoIdiomas(info) {
+    if (!info || !info.artigos) return '';
+    const artigos = info.artigos;
+    const ligar = a => '<a href="' + escapeAttr(a.url) + '" hreflang="' + escapeAttr(a.lang) +
+      '" target="_blank" rel="noopener noreferrer">' + escapeHtml(a.nome) + '</a>';
+    const lista = itens => '<div class="rbmo-wp-lista">' + itens.map(ligar).join('') + '</div>';
+    if (!document.getElementById('rbmo-wp-css')) {
+      const css = document.createElement('style');
+      css.id = 'rbmo-wp-css';
+      css.textContent = `
+        .rbmo-wp-aviso {margin:12px 0;padding:12px;background:#f1f7fc;color:#243f57;
+          border-left:3px solid #2876a7;border-radius:4px;line-height:1.45;font-size:.9rem}
+        .rbmo-wp-lista {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+        .rbmo-wp-lista a {display:inline-block;background:white;border:1px solid #bed4e5;
+          color:#105883;padding:5px 9px;border-radius:6px;overflow-wrap:anywhere;max-width:100%}
+        .rbmo-wp-aviso a:hover {text-decoration:underline}
+        .rbmo-wp-aviso :focus-visible {outline:2px solid #105883;outline-offset:2px}
+      `;
+      document.head.appendChild(css);
+    }
+    return '<div class="rbmo-wp-aviso" role="note">Não encontrámos este artigo da Wikipédia em português. ' +
+      (artigos.length === 1 ? 'Pode lê-lo nesta língua.' : 'Escolha uma das seguintes línguas.') +
+      lista(artigos) + '</div>';
   }
 
   async function obterResumoWikipedia(wikipediaInfo) {
@@ -961,7 +987,7 @@
   'use strict';
 
   const ENTITY_CONFIG = {
-    version: '1.0-authority-page',
+    version: '1.1-authority-page',
     titulo: 'Ficha da autoridade',
     notaFinal: '<strong>Fontes:</strong> autoridade local Koha, Wikidata e Wikipédia.<br>Ligação semântica estabelecida através do registo de autoridade local.',
     langs: ['pt', 'pt-br', 'en', 'fr', 'es'],
@@ -993,8 +1019,8 @@
     const entidade = await obterEntidade(qid);
     if (!entidade) return;
     const nomeLocal = obterNomeLocalDaPagina();
-    const wikipediaInfo = obterWikipediaInfo(entidade, obterTextoMultilingue(entidade.labels) || nomeLocal);
-    const resumo = wikipediaInfo ? await obterResumoWikipedia(wikipediaInfo) : null;
+    const wikipediaInfo = obterWikipediaInfo(entidade);
+    const resumo = wikipediaInfo ? await obterResumoWikipedia(wikipediaInfo.artigos ? wikipediaInfo.resumo : wikipediaInfo) : null;
     const dados = await dadosAutor(entidade);
     inserirEstilosEntity();
     const caixa = criarEstruturaBase(authid);
@@ -1081,13 +1107,15 @@
     if (fundacao) addFact(facts, 'Fundação', fundacao);
     if (facts.children.length) main.appendChild(facts);
 
+    if (wikipediaInfo && wikipediaInfo.artigos) main.insertAdjacentHTML('beforeend', avisoIdiomas(wikipediaInfo));
     if (resumo && resumo.extract) {
       const resumoBox = document.createElement('div');
       resumoBox.className = 'authority-entity-summary';
       const labelEl = document.createElement('div');
       labelEl.className = 'authority-entity-mini-title';
-      labelEl.textContent = 'Wikipédia';
+      labelEl.textContent = resumo.lang === 'en' ? 'Wikipédia em inglês' : 'Wikipédia';
       const p = document.createElement('p');
+      p.lang = resumo.lang;
       p.textContent = resumo.extract;
       resumoBox.appendChild(labelEl);
       resumoBox.appendChild(p);
