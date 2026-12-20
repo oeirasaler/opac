@@ -8,7 +8,7 @@
   'use strict';
 
   const CONFIG = {
-    version: '1.4.0',
+    version: '1.4.1',
     titulo: 'Autor principal',
     notaFinal: '<strong>Fontes: Wikidata e Wikipédia</strong><br>Informação de origem externa.',
     cacheMinutos: 15,
@@ -447,32 +447,52 @@
       const css = document.createElement('style');
       css.id = 'rbmo-wp-css';
       css.textContent = `
-        .rbmo-wp-aviso {margin:12px 0;padding:12px;background:#f1f7fc;color:#243f57;
-          border-left:3px solid #2876a7;border-radius:4px;line-height:1.45;font-size:.9rem}
-        .rbmo-wp-lista {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-        .rbmo-wp-lista button {display:inline-block;cursor:pointer;font:inherit;background:white;border:1px solid #bed4e5;
-          color:#105883;padding:5px 9px;border-radius:6px;overflow-wrap:anywhere;max-width:100%}
-        .rbmo-wp-lista button:hover {border-color:#105883;text-decoration:underline}
-        .rbmo-wp-lista button[aria-pressed="true"] {background:#105883;color:white;border-color:#105883}
-        #rbmo-wp-painel:empty {display:none}
-        .rbmo-wp-aviso :focus-visible {outline:2px solid #105883;outline-offset:2px}
+        #rbmo-wp-cartao {margin:14px 0;border:1px solid #d5e2ec;border-radius:13px;
+          background:#fff;box-shadow:0 2px 5px rgba(21,62,90,.045);text-align:left;overflow:hidden}
+        #rbmo-wp-cartao .rbmo-wp-topo {background:#f3f8fc;padding:13px}
+        #rbmo-wp-cartao .rbmo-wp-titulo {display:flex;align-items:center;gap:7px;
+          line-height:1.35;color:#153e59!important;font-size:15px!important;font-weight:700!important}
+        #rbmo-wp-cartao svg {display:inline-block;flex:none;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.75}
+        #rbmo-wp-cartao .rbmo-wp-nota {margin:6px 0 11px;color:#40586b!important;font-size:13px!important;line-height:1.5!important}
+        #rbmo-wp-cartao .rbmo-wp-lista {display:flex;gap:5px;flex-wrap:wrap;max-width:340px}
+        #rbmo-wp-cartao .rbmo-wp-lista button {appearance:none;display:inline-flex!important;align-items:center;
+          justify-content:center;flex:1 0 auto;min-height:36px;max-width:100%;margin:0!important;
+          padding:6px!important;cursor:pointer;font:inherit;font-size:13px!important;font-weight:600!important;
+          line-height:1.3!important;letter-spacing:normal;text-transform:none!important;overflow-wrap:anywhere;
+          border:1px solid #b9cfdf!important;border-radius:8px!important;background:#fff!important;
+          color:#10577f!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important;
+          box-shadow:none!important;opacity:1!important}
+        #rbmo-wp-cartao .rbmo-wp-lista button:hover {background:#e4eff7!important;border-color:#487b9b!important}
+        #rbmo-wp-cartao .rbmo-wp-lista button[aria-pressed="true"] {background:#105883!important;
+          color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#105883!important;
+          box-shadow:inset 0 -3px 0 #083c5c!important}
+        #rbmo-wp-cartao :focus-visible {outline:2px solid #154968!important;outline-offset:2px}
+        #rbmo-wp-cartao #rbmo-wp-painel:empty {display:none!important}
+        #rbmo-wp-cartao #rbmo-wp-painel {border-top:1px solid #d5e2ec;padding:13px;color:#33495b;font-size:14px}
+        #rbmo-wp-cartao #rbmo-wp-painel p {color:#243b4c!important;font-size:14px!important;
+          line-height:1.58!important;margin:0 0 10px!important;padding:0!important;overflow-wrap:anywhere}
+        #rbmo-wp-cartao #rbmo-wp-painel a.rbmo-wp-artigo {display:inline-flex!important;align-items:center;gap:5px;
+          width:auto!important;margin:0!important;padding:3px 0!important;background:none!important;
+          border:0!important;box-shadow:none!important;color:#085e90!important;font-size:13px!important;
+          line-height:1.5!important;font-weight:600!important;text-decoration:underline!important;text-underline-offset:3px}
+        #rbmo-wp-cartao #rbmo-wp-painel a.rbmo-wp-artigo:hover {color:#123854!important}
+        #rbmo-wp-cartao a.rbmo-wp-artigo::after {content:none!important}
       `;
       document.head.appendChild(css);
     }
-    return '<div class="rbmo-wp-aviso" role="note">Não encontrámos este artigo da Wikipédia em português. ' +
-      (artigos.length === 1 ? 'Selecione a língua disponível para ler a sinopse.' :
-        'Escolha uma língua para ler a sinopse.') +
-      '<div class="rbmo-wp-lista" role="group" aria-label="Língua da sinopse">' + botoes +
-      '</div></div><div id="rbmo-wp-painel" aria-live="polite" aria-atomic="true"></div>';
+    return '<div id="rbmo-wp-cartao"><div class="rbmo-wp-topo">' +
+      '<div class="rbmo-wp-titulo"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">' +
+      '<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>Wikipédia</div>' +
+      '<div class="rbmo-wp-nota">Artigo indisponível em português. ' +
+      (artigos.length === 1 ? 'Selecione a língua para ler a sinopse.' : 'Escolha uma língua para ler a sinopse.') +
+      '</div><div class="rbmo-wp-lista" role="group" aria-label="Língua da sinopse">' + botoes +
+      '</div></div><div id="rbmo-wp-painel" aria-live="polite" aria-atomic="true"></div></div>';
   }
 
-  function ativarIdiomas(raiz, ficha) {
+  function ativarIdiomas(raiz) {
     const painel = raiz?.querySelector('#rbmo-wp-painel');
     if (!painel) return;
     const botoes = raiz.querySelectorAll('.rbmo-wp-lista button');
-    const classe = ficha ? 'authority-entity-summary' : 'authoritybox-rbmo-wikipedia-summary';
-    const titulo = ficha ? 'authority-entity-mini-title' : 'authoritybox-rbmo-wikipedia-label';
-    const link = ficha ? 'authority-entity-btn' : 'authoritybox-rbmo-btn authoritybox-rbmo-btn-wikipedia';
     let pedido = 0;
     for (const botao of botoes) {
       botao.addEventListener('click', async () => {
@@ -482,16 +502,16 @@
         const artigo = artigoWikipedia(lang, title);
         for (const b of botoes) b.setAttribute('aria-pressed', String(b === botao));
         const lingua = escapeHtml(botao.textContent.toLowerCase());
-        painel.className = classe;
         painel.textContent = 'A carregar a sinopse em ' + lingua + '…';
         const resumo = await obterResumoWikipedia(artigo);
         // Uma resposta tardia nunca substitui a última escolha do leitor.
         if (atual !== pedido) return;
-        painel.innerHTML = '<div class="' + titulo + '">Wikipédia em ' + lingua + '</div>' +
+        painel.innerHTML =
           (resumo?.extract ? '<p lang="' + lang + '">' + escapeHtml(resumo.extract) + '</p>' :
             '<p>Não foi possível carregar a sinopse. Selecione novamente a língua para voltar a tentar.</p>') +
-          '<a class="' + link + '" href="' + escapeAttr(artigo.url) + '" hreflang="' + lang +
-          '" target="_blank" rel="noopener noreferrer">Ler o artigo em ' + lingua + '</a>';
+          '<a class="rbmo-wp-artigo" href="' + escapeAttr(artigo.url) + '" hreflang="' + lang +
+          '" target="_blank" rel="noopener noreferrer">Ler o artigo em ' + lingua +
+          '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H4v15h15v-6M13 4h7v7M20 4L9 15"/></svg></a>';
       });
     }
   }
@@ -622,7 +642,7 @@
       document.body;
 
     alvo.insertAdjacentHTML('afterbegin', html);
-    ativarIdiomas(document.getElementById('authoritybox-rbmo'), false);
+    ativarIdiomas(document.getElementById('authoritybox-rbmo'));
   }
 
   function inserirEstilos() {
@@ -1059,7 +1079,7 @@
     const caixa = criarEstruturaBase(authid);
     const content = caixa.querySelector('.authority-entity-content');
     renderComWikidata(content, authid, qid, nomeLocal, entidade, resumo, wikipediaInfo, dados);
-    ativarIdiomas(caixa, true);
+    ativarIdiomas(caixa);
     obterAlvoAuthorityPage().insertAdjacentElement('afterbegin', caixa);
   }
   function criarEstruturaBase(authid) {
