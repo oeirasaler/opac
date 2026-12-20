@@ -8,7 +8,7 @@
   'use strict';
 
   const CONFIG = {
-    version: '1.3.1',
+    version: '1.4.0',
     titulo: 'Autor principal',
     notaFinal: '<strong>Fontes: Wikidata e Wikipédia</strong><br>Informação de origem externa.',
     cacheMinutos: 15,
@@ -256,7 +256,7 @@
     const imagem = obterValorClaim(entidade, 'P18');
     const dados = await dadosAutor(entidade);
     const wikipediaInfo = obterWikipediaInfo(entidade);
-    const resumoWikipedia = wikipediaInfo ? await obterResumoWikipedia(wikipediaInfo.artigos ? wikipediaInfo.resumo : wikipediaInfo) : null;
+    const resumoWikipedia = wikipediaInfo?.lang === 'pt' ? await obterResumoWikipedia(wikipediaInfo) : null;
     const externos = obterIdentificadoresExternos(entidade);
     let html = '<article class="authoritybox-rbmo-card authoritybox-rbmo-card-main">';
 
@@ -428,7 +428,7 @@
       if (entrada && entrada.title) artigos.push({ ...artigoWikipedia(lang, entrada.title), nome });
     }
     if (!artigos.length) return null;
-    return { artigos, resumo: artigos.find(a => a.lang === 'en') };
+    return { artigos };
   }
 
   function artigoWikipedia(lang, title) {
@@ -439,9 +439,10 @@
   function avisoIdiomas(info) {
     if (!info || !info.artigos) return '';
     const artigos = info.artigos;
-    const ligar = a => '<a href="' + escapeAttr(a.url) + '" hreflang="' + escapeAttr(a.lang) +
-      '" target="_blank" rel="noopener noreferrer">' + escapeHtml(a.nome) + '</a>';
-    const lista = itens => '<div class="rbmo-wp-lista">' + itens.map(ligar).join('') + '</div>';
+    const botoes = artigos.map(a =>
+      '<button type="button" aria-pressed="false" aria-controls="rbmo-wp-painel" data-lang="' +
+      a.lang + '" data-title="' + escapeAttr(a.title) + '">' + escapeHtml(a.nome) + '</button>'
+    ).join('');
     if (!document.getElementById('rbmo-wp-css')) {
       const css = document.createElement('style');
       css.id = 'rbmo-wp-css';
@@ -449,16 +450,50 @@
         .rbmo-wp-aviso {margin:12px 0;padding:12px;background:#f1f7fc;color:#243f57;
           border-left:3px solid #2876a7;border-radius:4px;line-height:1.45;font-size:.9rem}
         .rbmo-wp-lista {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-        .rbmo-wp-lista a {display:inline-block;background:white;border:1px solid #bed4e5;
+        .rbmo-wp-lista button {display:inline-block;cursor:pointer;font:inherit;background:white;border:1px solid #bed4e5;
           color:#105883;padding:5px 9px;border-radius:6px;overflow-wrap:anywhere;max-width:100%}
-        .rbmo-wp-aviso a:hover {text-decoration:underline}
+        .rbmo-wp-lista button:hover {border-color:#105883;text-decoration:underline}
+        .rbmo-wp-lista button[aria-pressed="true"] {background:#105883;color:white;border-color:#105883}
+        #rbmo-wp-painel:empty {display:none}
         .rbmo-wp-aviso :focus-visible {outline:2px solid #105883;outline-offset:2px}
       `;
       document.head.appendChild(css);
     }
     return '<div class="rbmo-wp-aviso" role="note">Não encontrámos este artigo da Wikipédia em português. ' +
-      (artigos.length === 1 ? 'Pode lê-lo nesta língua.' : 'Escolha uma das seguintes línguas.') +
-      lista(artigos) + '</div>';
+      (artigos.length === 1 ? 'Selecione a língua disponível para ler a sinopse.' :
+        'Escolha uma língua para ler a sinopse.') +
+      '<div class="rbmo-wp-lista" role="group" aria-label="Língua da sinopse">' + botoes +
+      '</div></div><div id="rbmo-wp-painel" aria-live="polite" aria-atomic="true"></div>';
+  }
+
+  function ativarIdiomas(raiz, ficha) {
+    const painel = raiz?.querySelector('#rbmo-wp-painel');
+    if (!painel) return;
+    const botoes = raiz.querySelectorAll('.rbmo-wp-lista button');
+    const classe = ficha ? 'authority-entity-summary' : 'authoritybox-rbmo-wikipedia-summary';
+    const titulo = ficha ? 'authority-entity-mini-title' : 'authoritybox-rbmo-wikipedia-label';
+    const link = ficha ? 'authority-entity-btn' : 'authoritybox-rbmo-btn authoritybox-rbmo-btn-wikipedia';
+    let pedido = 0;
+    for (const botao of botoes) {
+      botao.addEventListener('click', async () => {
+        const {lang, title} = botao.dataset;
+        if (!['en','es','fr'].includes(lang) || !title) return;
+        const atual = ++pedido;
+        const artigo = artigoWikipedia(lang, title);
+        for (const b of botoes) b.setAttribute('aria-pressed', String(b === botao));
+        const lingua = escapeHtml(botao.textContent.toLowerCase());
+        painel.className = classe;
+        painel.textContent = 'A carregar a sinopse em ' + lingua + '…';
+        const resumo = await obterResumoWikipedia(artigo);
+        // Uma resposta tardia nunca substitui a última escolha do leitor.
+        if (atual !== pedido) return;
+        painel.innerHTML = '<div class="' + titulo + '">Wikipédia em ' + lingua + '</div>' +
+          (resumo?.extract ? '<p lang="' + lang + '">' + escapeHtml(resumo.extract) + '</p>' :
+            '<p>Não foi possível carregar a sinopse. Selecione novamente a língua para voltar a tentar.</p>') +
+          '<a class="' + link + '" href="' + escapeAttr(artigo.url) + '" hreflang="' + lang +
+          '" target="_blank" rel="noopener noreferrer">Ler o artigo em ' + lingua + '</a>';
+      });
+    }
   }
 
   async function obterResumoWikipedia(wikipediaInfo) {
@@ -485,7 +520,6 @@
       const response = await fetch(url);
 
       if (!response.ok) {
-        cacheWikipedia.set(key, null);
         return null;
       }
 
@@ -500,7 +534,6 @@
           : wikipediaInfo.url;
 
       if (!extract) {
-        cacheWikipedia.set(key, null);
         return null;
       }
 
@@ -516,7 +549,6 @@
       return resumo;
     } catch (e) {
       console.warn('Autoridata: erro ao obter resumo da Wikipédia', wikipediaInfo, e);
-      cacheWikipedia.set(key, null);
       return null;
     }
   }
@@ -590,6 +622,7 @@
       document.body;
 
     alvo.insertAdjacentHTML('afterbegin', html);
+    ativarIdiomas(document.getElementById('authoritybox-rbmo'), false);
   }
 
   function inserirEstilos() {
@@ -987,7 +1020,7 @@
   'use strict';
 
   const ENTITY_CONFIG = {
-    version: '1.1-authority-page',
+    version: '1.2-authority-page',
     titulo: 'Ficha da autoridade',
     notaFinal: '<strong>Fontes:</strong> autoridade local Koha, Wikidata e Wikipédia.<br>Ligação semântica estabelecida através do registo de autoridade local.',
     langs: ['pt', 'pt-br', 'en', 'fr', 'es'],
@@ -1020,12 +1053,13 @@
     if (!entidade) return;
     const nomeLocal = obterNomeLocalDaPagina();
     const wikipediaInfo = obterWikipediaInfo(entidade);
-    const resumo = wikipediaInfo ? await obterResumoWikipedia(wikipediaInfo.artigos ? wikipediaInfo.resumo : wikipediaInfo) : null;
+    const resumo = wikipediaInfo?.lang === 'pt' ? await obterResumoWikipedia(wikipediaInfo) : null;
     const dados = await dadosAutor(entidade);
     inserirEstilosEntity();
     const caixa = criarEstruturaBase(authid);
     const content = caixa.querySelector('.authority-entity-content');
     renderComWikidata(content, authid, qid, nomeLocal, entidade, resumo, wikipediaInfo, dados);
+    ativarIdiomas(caixa, true);
     obterAlvoAuthorityPage().insertAdjacentElement('afterbegin', caixa);
   }
   function criarEstruturaBase(authid) {
