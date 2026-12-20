@@ -8,7 +8,7 @@
   'use strict';
 
   const CONFIG = {
-    version: '1.5.1',
+    version: '1.5.2',
     titulo: 'Autor principal',
     notaFinal: '<strong>Fontes: Wikidata e Wikipédia</strong><br>Informação de origem externa.',
     cacheMinutos: 15,
@@ -291,13 +291,7 @@
     html += cartaoObras(autor.authid);
     html += avisoIdiomas(wikipediaInfo);
     if (resumoWikipedia && resumoWikipedia.extract) {
-      html += '<div class="authoritybox-rbmo-wikipedia-summary">';
-      html += '<div class="authoritybox-rbmo-wikipedia-label">Wikipédia' + (resumoWikipedia.lang === 'en' ? ' em inglês' : '') + '</div>';
-      html += '<p lang="' + escapeAttr(resumoWikipedia.lang) + '">' + escapeHtml(resumoWikipedia.extract) + '</p>';
-      html += '<div class="authoritybox-rbmo-links authoritybox-rbmo-links-main">';
-      html += '<a class="authoritybox-rbmo-btn authoritybox-rbmo-btn-wikipedia" href="' + escapeAttr(resumoWikipedia.url) + '" target="_blank" rel="noopener">Ler mais</a>';
-      html += '</div>';
-      html += '</div>';
+      html += sinopseWikipedia(wikipediaInfo, resumoWikipedia, false);
     } else if (wikipediaInfo && wikipediaInfo.url) {
       html += '<div class="authoritybox-rbmo-links authoritybox-rbmo-links-main">';
       html += '<a class="authoritybox-rbmo-btn authoritybox-rbmo-btn-wikipedia" href="' + escapeAttr(wikipediaInfo.url) + '" target="_blank" rel="noopener">Ler mais na Wikipédia</a>';
@@ -537,9 +531,6 @@
         #rbmo-wp-cartao {margin:14px 0;border:1px solid #d5e2ec;border-radius:13px;
           background:#fff;box-shadow:0 2px 5px rgba(21,62,90,.045);text-align:left;overflow:hidden}
         #rbmo-wp-cartao .rbmo-wp-topo {background:#f3f8fc;padding:13px}
-        #rbmo-wp-cartao .rbmo-wp-titulo {display:flex;align-items:center;gap:7px;
-          line-height:1.35;color:#153e59!important;font-size:12px!important;font-weight:700!important}
-        #rbmo-wp-cartao svg {display:inline-block;flex:none;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.75}
         #rbmo-wp-cartao .rbmo-wp-nota {margin:6px 0 11px;color:#40586b!important;font-size:12px!important;line-height:1.35!important}
         #rbmo-wp-cartao .rbmo-wp-lista {display:flex;gap:5px;flex-wrap:wrap;max-width:340px}
         #rbmo-wp-cartao .rbmo-wp-lista button {appearance:none;display:inline-flex!important;align-items:center;
@@ -554,26 +545,32 @@
           color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#105883!important;
           box-shadow:inset 0 -3px 0 #083c5c!important}
         #rbmo-wp-cartao :focus-visible {outline:2px solid #154968!important;outline-offset:2px}
-        #rbmo-wp-cartao #rbmo-wp-painel:empty {display:none!important}
-        #rbmo-wp-cartao #rbmo-wp-painel {border-top:1px solid #d5e2ec;padding:13px;color:#33495b;font-size:12px}
-        #rbmo-wp-cartao #rbmo-wp-painel p {color:#243b4c!important;font-size:12px!important;
-          line-height:1.35!important;margin:0 0 10px!important;padding:0!important;overflow-wrap:anywhere}
-        #rbmo-wp-cartao #rbmo-wp-painel a.rbmo-wp-artigo {display:inline-flex!important;align-items:center;gap:5px;
-          width:auto!important;margin:0!important;padding:3px 0!important;background:none!important;
-          border:0!important;box-shadow:none!important;color:#085e90!important;font-size:12px!important;
-          line-height:1.35!important;font-weight:600!important;text-decoration:underline!important;text-underline-offset:3px}
-        #rbmo-wp-cartao #rbmo-wp-painel a.rbmo-wp-artigo:hover {color:#123854!important}
-        #rbmo-wp-cartao a.rbmo-wp-artigo::after {content:none!important}
+        #rbmo-wp-painel:empty {display:none!important}
+        #rbmo-wp-painel {font-size:12px;overflow-wrap:anywhere}
       `;
       document.head.appendChild(css);
     }
     return '<div id="rbmo-wp-cartao"><div class="rbmo-wp-topo">' +
-      '<div class="rbmo-wp-titulo"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">' +
-      '<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>Wikipédia</div>' +
-      '<div class="rbmo-wp-nota">Artigo indisponível em português. ' +
+      '<div class="rbmo-wp-nota">Artigo da Wikipédia indisponível em português. ' +
       (artigos.length === 1 ? 'Selecione a língua para ler a sinopse.' : 'Escolha uma língua para ler a sinopse.') +
       '</div><div class="rbmo-wp-lista" role="group" aria-label="Língua da sinopse">' + botoes +
-      '</div></div><div id="rbmo-wp-painel" aria-live="polite" aria-atomic="true"></div></div>';
+      '</div></div></div><div id="rbmo-wp-painel" aria-live="polite" aria-atomic="true"></div>';
+  }
+
+  // Todas as línguas usam a mesma estrutura e os estilos da página em que aparecem.
+  function sinopseWikipedia(artigo, resumo, ficha) {
+    const caixa = ficha ? 'authority-entity-summary' : 'authoritybox-rbmo-wikipedia-summary';
+    const titulo = ficha ? 'authority-entity-mini-title' : 'authoritybox-rbmo-wikipedia-label';
+    const classe = ficha ? 'authority-entity-btn' : 'authoritybox-rbmo-btn authoritybox-rbmo-btn-wikipedia';
+    const lang = escapeAttr(artigo.lang);
+    const texto = resumo?.extract
+      ? '<p lang="' + lang + '">' + escapeHtml(resumo.extract) + '</p>'
+      : '<p>Não foi possível carregar a sinopse. Selecione novamente a língua para voltar a tentar.</p>';
+    const link = '<a class="' + classe + '" href="' + escapeAttr(artigo.url) + '" hreflang="' + lang +
+      '" target="_blank" rel="noopener noreferrer">Ler mais</a>';
+    return '<div class="' + caixa + '"><div class="' + titulo + '">Wikipédia</div>' + texto +
+      (ficha ? link : '<div class="authoritybox-rbmo-links authoritybox-rbmo-links-main">' + link + '</div>') +
+      '</div>';
   }
 
   function ativarIdiomas(raiz) {
@@ -593,12 +590,7 @@
         const resumo = await obterResumoWikipedia(artigo);
         // Uma resposta tardia nunca substitui a última escolha do leitor.
         if (atual !== pedido) return;
-        painel.innerHTML =
-          (resumo?.extract ? '<p lang="' + lang + '">' + escapeHtml(resumo.extract) + '</p>' :
-            '<p>Não foi possível carregar a sinopse. Selecione novamente a língua para voltar a tentar.</p>') +
-          '<a class="rbmo-wp-artigo" href="' + escapeAttr(artigo.url) + '" hreflang="' + lang +
-          '" target="_blank" rel="noopener noreferrer">Ler o artigo em ' + lingua +
-          '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H4v15h15v-6M13 4h7v7M20 4L9 15"/></svg></a>';
+        painel.innerHTML = sinopseWikipedia(artigo, resumo, raiz.id === 'authority-entity-opac');
       });
     }
   }
@@ -1250,22 +1242,7 @@
     main.insertAdjacentHTML('beforeend', cartaoObras(authid));
     if (wikipediaInfo && wikipediaInfo.artigos) main.insertAdjacentHTML('beforeend', avisoIdiomas(wikipediaInfo));
     if (resumo && resumo.extract) {
-      const resumoBox = document.createElement('div');
-      resumoBox.className = 'authority-entity-summary';
-      const labelEl = document.createElement('div');
-      labelEl.className = 'authority-entity-mini-title';
-      labelEl.textContent = resumo.lang === 'en' ? 'Wikipédia em inglês' : 'Wikipédia';
-      const p = document.createElement('p');
-      p.lang = resumo.lang;
-      p.textContent = resumo.extract;
-      resumoBox.appendChild(labelEl);
-      resumoBox.appendChild(p);
-      if (resumo.url) {
-        const a = criarLinkSeguro(resumo.url, 'Ler mais');
-        a.className = 'authority-entity-btn';
-        resumoBox.appendChild(a);
-      }
-      main.appendChild(resumoBox);
+      main.insertAdjacentHTML('beforeend', sinopseWikipedia(wikipediaInfo, resumo, true));
     } else if (wikipediaInfo && wikipediaInfo.url) {
       const a = criarLinkSeguro(wikipediaInfo.url, 'Ler mais na Wikipédia');
       a.className = 'authority-entity-btn';
