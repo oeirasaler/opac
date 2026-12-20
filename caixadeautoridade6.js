@@ -8,7 +8,7 @@
   'use strict';
 
   const CONFIG = {
-    version: '1.4.2',
+    version: '1.5.0',
     titulo: 'Autor principal',
     notaFinal: '<strong>Fontes: Wikidata e Wikipédia</strong><br>Informação de origem externa.',
     cacheMinutos: 15,
@@ -288,10 +288,7 @@
       }
       html += '</dl>';
     }
-    html += '<a class="authoritybox-rbmo-catalogo" href="/cgi-bin/koha/opac-search.pl?idx=an,ext&amp;q=' +
-      encodeURIComponent(autor.authid) + '"><i class="fa fa-book" aria-hidden="true"></i> Obras relacionadas no catálogo</a>';
-
-
+    html += cartaoObras(autor.authid);
     html += avisoIdiomas(wikipediaInfo);
     if (resumoWikipedia && resumoWikipedia.extract) {
       html += '<div class="authoritybox-rbmo-wikipedia-summary">';
@@ -436,6 +433,80 @@
       encodeURIComponent(title.replace(/ /g, '_')) };
   }
 
+  function cartaoObras(authid) {
+    return '<a class="rbmo-obras" href="/cgi-bin/koha/opac-search.pl?idx=an,ext&amp;q=' + encodeURIComponent(authid) + '">' +
+      '<span class="rbmo-livros"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 23 22">' +
+      '<path d="M1 2h5v18H1zM7 2h5v18H7zM13 4l4-1 4 16-4 1zM1 6h5M7 16h5M16 16l4-1"/></svg></span>' +
+      '<span class="rbmo-obra-texto"><span class="rbmo-obra-titulo">Obras no catálogo</span>' +
+      '<span class="rbmo-total">Ver títulos relacionados</span></span>' +
+      '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><path d="M2 9h14m-6-6 6 6-6 6"/></svg></a>';
+  }
+
+  function ativarCartao(raiz) {
+    if (!raiz) return;
+    if (!document.getElementById('rbmo-obras-css')) {
+      const css = document.createElement('style');
+      css.id = 'rbmo-obras-css';
+      css.textContent = `
+        :is(#authoritybox-rbmo,#authority-entity-opac) a.rbmo-obras {
+          display:flex!important;align-items:center;gap:11px;width:100%!important;max-width:420px;box-sizing:border-box;
+          padding:12px!important;margin:13px 0!important;background:#e7f3fb!important;border:1px solid #bedbea!important;
+          border-radius:11px!important;box-shadow:none!important;text-decoration:none!important;
+          color:#105883!important;white-space:normal!important;text-align:left;line-height:1.35!important}
+        :is(#authoritybox-rbmo,#authority-entity-opac) a.rbmo-obras:hover {background:#d9ecf9!important;border-color:#76accd!important}
+        a.rbmo-obras:focus-visible {outline:2px solid #105883!important;outline-offset:3px}
+        a.rbmo-obras::after,a.rbmo-obras::before {content:none!important}
+        a.rbmo-obras svg {fill:none;stroke:#105883;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+        a.rbmo-obras .rbmo-livros {display:grid;place-items:center;flex:none;width:39px;height:39px;border-radius:10px;background:#cfe7f7}
+        a.rbmo-obras .rbmo-obra-texto {flex:1;min-width:0;overflow-wrap:anywhere}
+        a.rbmo-obras .rbmo-obra-titulo {display:block;font-weight:700!important;font-size:14px!important;color:#105883!important}
+        a.rbmo-obras .rbmo-total {display:block;margin-top:3px;font-size:12px!important;font-weight:400!important;color:#325870!important}
+        #authoritybox-rbmo .authoritybox-rbmo-btn-wikipedia,#authority-entity-opac .authority-entity-summary a {font-size:12px!important}
+      `;
+      document.head.appendChild(css);
+    }
+    ativarIdiomas(raiz);
+    const link = raiz.querySelector('a.rbmo-obras');
+    if (link) atualizarTotalObras(link);
+  }
+
+  async function atualizarTotalObras(link) {
+    const destino = link.querySelector('.rbmo-total');
+    if (!destino) return;
+    const url = new URL(link.href);
+    if (url.origin !== location.origin || url.pathname !== '/cgi-bin/koha/opac-search.pl') return;
+    const chave = 'rbmo_obras_' + CONFIG.version + '_' + url.search;
+    let total = lerSessionCache(chave);
+    if (!Number.isSafeInteger(total) || total < 0) {
+      url.searchParams.set('format', 'rss');
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 6500);
+      try {
+        const resposta = await fetch(url.href, {signal:ctrl.signal, credentials:'same-origin', mode:'same-origin'});
+        if (!resposta.ok) return;
+        const final = new URL(resposta.url || url.href);
+        if (resposta.redirected && final.pathname === '/cgi-bin/koha/opac-detail.pl' &&
+            /^\d+$/.test(final.searchParams.get('biblionumber'))) {
+          total = 1;
+        } else {
+          const xml = new DOMParser().parseFromString(await resposta.text(), 'application/xml');
+          if (xml.querySelector('parsererror')) return;
+          const campo = xml.getElementsByTagNameNS('*','totalResults')[0];
+          const valor = campo?.textContent.trim();
+          if (!valor || !/^\d+$/.test(valor)) return;
+          total = Number(valor);
+          if (!Number.isSafeInteger(total)) return;
+        }
+        gravarSessionCache(chave, total);
+      } catch (_) {
+        // A pesquisa permanece disponível mesmo sem contagem.
+        return;
+      } finally { clearTimeout(timer); }
+    }
+    destino.textContent = total === 1 ? '1 título relacionado' :
+      total.toLocaleString('pt-PT') + ' títulos relacionados';
+  }
+
   function avisoIdiomas(info) {
     if (!info || !info.artigos) return '';
     const artigos = info.artigos;
@@ -451,13 +522,13 @@
           background:#fff;box-shadow:0 2px 5px rgba(21,62,90,.045);text-align:left;overflow:hidden}
         #rbmo-wp-cartao .rbmo-wp-topo {background:#f3f8fc;padding:13px}
         #rbmo-wp-cartao .rbmo-wp-titulo {display:flex;align-items:center;gap:7px;
-          line-height:1.35;color:#153e59!important;font-size:13px!important;font-weight:700!important}
+          line-height:1.35;color:#153e59!important;font-size:12px!important;font-weight:700!important}
         #rbmo-wp-cartao svg {display:inline-block;flex:none;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.75}
-        #rbmo-wp-cartao .rbmo-wp-nota {margin:6px 0 11px;color:#40586b!important;font-size:13px!important;line-height:1.35!important}
+        #rbmo-wp-cartao .rbmo-wp-nota {margin:6px 0 11px;color:#40586b!important;font-size:12px!important;line-height:1.35!important}
         #rbmo-wp-cartao .rbmo-wp-lista {display:flex;gap:5px;flex-wrap:wrap;max-width:340px}
         #rbmo-wp-cartao .rbmo-wp-lista button {appearance:none;display:inline-flex!important;align-items:center;
           justify-content:center;flex:1 0 auto;min-height:36px;max-width:100%;margin:0!important;
-          padding:6px!important;cursor:pointer;font:inherit;font-size:13px!important;font-weight:600!important;
+          padding:6px!important;cursor:pointer;font:inherit;font-size:12px!important;font-weight:600!important;
           line-height:1.35!important;letter-spacing:normal;text-transform:none!important;overflow-wrap:anywhere;
           border:1px solid #b9cfdf!important;border-radius:8px!important;background:#fff!important;
           color:#10577f!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important;
@@ -468,12 +539,12 @@
           box-shadow:inset 0 -3px 0 #083c5c!important}
         #rbmo-wp-cartao :focus-visible {outline:2px solid #154968!important;outline-offset:2px}
         #rbmo-wp-cartao #rbmo-wp-painel:empty {display:none!important}
-        #rbmo-wp-cartao #rbmo-wp-painel {border-top:1px solid #d5e2ec;padding:13px;color:#33495b;font-size:13px}
-        #rbmo-wp-cartao #rbmo-wp-painel p {color:#243b4c!important;font-size:13px!important;
+        #rbmo-wp-cartao #rbmo-wp-painel {border-top:1px solid #d5e2ec;padding:13px;color:#33495b;font-size:12px}
+        #rbmo-wp-cartao #rbmo-wp-painel p {color:#243b4c!important;font-size:12px!important;
           line-height:1.35!important;margin:0 0 10px!important;padding:0!important;overflow-wrap:anywhere}
         #rbmo-wp-cartao #rbmo-wp-painel a.rbmo-wp-artigo {display:inline-flex!important;align-items:center;gap:5px;
           width:auto!important;margin:0!important;padding:3px 0!important;background:none!important;
-          border:0!important;box-shadow:none!important;color:#085e90!important;font-size:13px!important;
+          border:0!important;box-shadow:none!important;color:#085e90!important;font-size:12px!important;
           line-height:1.35!important;font-weight:600!important;text-decoration:underline!important;text-underline-offset:3px}
         #rbmo-wp-cartao #rbmo-wp-painel a.rbmo-wp-artigo:hover {color:#123854!important}
         #rbmo-wp-cartao a.rbmo-wp-artigo::after {content:none!important}
@@ -642,7 +713,7 @@
       document.body;
 
     alvo.insertAdjacentHTML('afterbegin', html);
-    ativarIdiomas(document.getElementById('authoritybox-rbmo'));
+    ativarCartao(document.getElementById('authoritybox-rbmo'));
   }
 
   function inserirEstilos() {
@@ -816,7 +887,7 @@
 
         '.authoritybox-rbmo-wikipedia-summary p {' +
           'margin:0;' +
-          'font-size:13px!important;' +
+          'font-size:12px!important;' +
           'line-height:1.35!important;' +
           'color:#374151;' +
         '}' +
@@ -830,7 +901,6 @@
           'margin-top:8px;' +
         '}' +
 
-        '.authoritybox-rbmo-catalogo{display:block;font-weight:600;font-size:13px;margin:10px 0;}' +
         '.authoritybox-rbmo-facts div {' +
           'display:grid;' +
           'grid-template-columns:min(40%,105px) minmax(0,1fr);' +
@@ -1079,7 +1149,7 @@
     const caixa = criarEstruturaBase(authid);
     const content = caixa.querySelector('.authority-entity-content');
     renderComWikidata(content, authid, qid, nomeLocal, entidade, resumo, wikipediaInfo, dados);
-    ativarIdiomas(caixa);
+    ativarCartao(caixa);
     obterAlvoAuthorityPage().insertAdjacentElement('afterbegin', caixa);
   }
   function criarEstruturaBase(authid) {
@@ -1161,6 +1231,7 @@
     if (fundacao) addFact(facts, 'Fundação', fundacao);
     if (facts.children.length) main.appendChild(facts);
 
+    main.insertAdjacentHTML('beforeend', cartaoObras(authid));
     if (wikipediaInfo && wikipediaInfo.artigos) main.insertAdjacentHTML('beforeend', avisoIdiomas(wikipediaInfo));
     if (resumo && resumo.extract) {
       const resumoBox = document.createElement('div');
@@ -1185,34 +1256,11 @@
       main.appendChild(a);
     }
 
-    main.appendChild(criarBlocoCatalogo(authid));
     main.appendChild(criarBlocoIdentificadores(externos));
 
     top.appendChild(photo);
     top.appendChild(main);
     content.appendChild(top);
-  }
-
-  function criarBlocoCatalogo(authid) {
-    const box = document.createElement('div');
-    box.className = 'authority-entity-catalogue';
-
-    const title = document.createElement('div');
-    title.className = 'authority-entity-mini-title';
-    title.textContent = 'No catálogo';
-
-    const p = document.createElement('p');
-    p.textContent = 'Registos bibliográficos associados a esta autoridade no catálogo.';
-
-    const a = document.createElement('a');
-    a.href = '/cgi-bin/koha/opac-search.pl?idx=an,ext&q=' + encodeURIComponent(authid);
-    a.className = 'authority-entity-btn authority-entity-btn-primary';
-    a.textContent = 'Obras relacionadas no catálogo';
-
-    box.appendChild(title);
-    box.appendChild(p);
-    box.appendChild(a);
-    return box;
   }
 
   function criarBlocoIdentificadores(externos) {
@@ -1379,7 +1427,6 @@
       .authority-entity-facts dt { color:#6b7280; font-weight:600; font-size:12px; }
       .authority-entity-facts dd { margin:0; color:#111827; font-size:13px; line-height:1.35; }
       .authority-entity-summary,
-      .authority-entity-catalogue,
       .authority-entity-identifiers {
         margin-top:12px;
         padding:11px 12px;
@@ -1387,8 +1434,7 @@
         border-radius:13px;
         background:#fbfdff;
       }
-      .authority-entity-summary p { margin:0 0 8px 0; color:#374151; font-size:13px!important; line-height:1.35!important; }
-      .authority-entity-catalogue p { margin:0 0 8px 0; color:#374151; font-size:13px; line-height:1.45; }
+      .authority-entity-summary p { margin:0 0 8px 0; color:#374151; font-size:12px!important; line-height:1.35!important; }
       .authority-entity-mini-title {
         font-size:11px;
         font-weight:700;
