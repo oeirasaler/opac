@@ -8,7 +8,7 @@
   'use strict';
 
   const CONFIG = {
-    version: '1.5.2',
+    version: '1.5.3',
     titulo: 'Autor principal',
     notaFinal: '<strong>Fontes: Wikidata e Wikipédia</strong><br>Informação de origem externa.',
     cacheMinutos: 15,
@@ -182,14 +182,14 @@
   }
 
   async function dadosAutor(entidade) {
-    const props = ['P27','P21','P19','P20','P106','P101'];
+    const props = ['P27','P21','P19','P20','P106'];
     const grupos = props.map(p => (entidade.claims?.[p] || [])
       .filter(c => c.rank !== 'deprecated').map(c => c.mainsnak?.datavalue?.value?.id)
       .filter(id => /^Q[1-9]\d*$/.test(id)));
     const ids = [...new Set(grupos.flat())];
     const labels = {};
     for (let i=0; i<ids.length; i+=50) Object.assign(labels, await obterLabels(ids.slice(i,i+50)));
-    const [pais,genero,nasc,morte,profissao,area] = grupos.map(g =>
+    const [pais,genero,nasc,morte,profissao] = grupos.map(g =>
       [...new Set(g.map(id => labels[id]).filter(Boolean))].join(', '));
     const inicio = obterDataClaim(entidade,'P2031');
     const fim = obterDataClaim(entidade,'P2032');
@@ -201,7 +201,6 @@
       ['Nascimento', [obterDataClaim(entidade,'P569'),nasc].filter(Boolean).join(', ')],
       ['Morte', [obterDataClaim(entidade,'P570'),morte].filter(Boolean).join(', ')],
       ['Profissão', profissao],
-      ['Área de atividade', area],
       ['Atividade', atividade]
     ].filter(([,valor]) => valor);
   }
